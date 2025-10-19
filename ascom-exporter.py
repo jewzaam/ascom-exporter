@@ -3,11 +3,7 @@ import time
 import prometheus_client
 import argparse
 import yaml
-
-import httpimport
-
-with httpimport.github_repo('jewzaam', 'metrics-utility', 'utility', 'main'):
-    import utility
+import metrics_utility
 
 # REFERENCE https://stackoverflow.com/questions/46163001/python-script-for-controlling-ascom-ccd-camera
 
@@ -28,11 +24,11 @@ def getDevice(driver):
     if not device.Connected:
         try:
             device.Connected = True
-            utility.inc("ascom_connect_total", {"status": "success", "driver": driver})
+            metrics_utility.inc("ascom_connect_total", {"status": "success", "driver": driver})
             if device.Connected:
                 print(f"INFO: connected to {driver}")
         except Exception as e:
-            utility.inc("ascom_connect_total", {"status": "failure", "driver": driver})
+            metrics_utility.inc("ascom_connect_total", {"status": "failure", "driver": driver})
             print(f"FAILURE: unable to connect to {driver}")
             print(e)
             pass
@@ -121,16 +117,16 @@ def getMetrics_Focuser(config):
 
         for key in ['max_increment', 'max_step', 'position', 'temperature']:
             if key in data:
-                utility.set("ascom_focuser_data", data[key], {"name": name, "type": key})
+                metrics_utility.set("ascom_focuser_data", data[key], {"name": name, "type": key})
 
         for key in ['absolute', 'is_moving', 'temp_comp', 'temp_comp_available']:
             if key in data and data[key]:
-                utility.set("ascom_focuser_status", 1, {"name": name, "type": key})
+                metrics_utility.set("ascom_focuser_status", 1, {"name": name, "type": key})
             else:
-                utility.set("ascom_focuser_status", 0, {"name": name, "type": key})
+                metrics_utility.set("ascom_focuser_status", 0, {"name": name, "type": key})
 
         # keep count of how many times we collect these metrics
-        utility.inc("ascom_focuser_total", {"name": name})
+        metrics_utility.inc("ascom_focuser_total", {"name": name})
 
 def getMetrics_Switch(config):
     # https://ascom-standards.org/Help/Developer/html/T_ASCOM_DriverAccess_Switch.htm
@@ -165,7 +161,7 @@ def getMetrics_Switch(config):
                     continue
                 name = switch.GetSwitchName(i)
                 labelDict = {"device_name": switch.Description, "name": switch.Description, "index": i, "switch_name": name}
-                utility.set("ascom_switch_data", value, labelDict)
+                metrics_utility.set("ascom_switch_data", value, labelDict)
                 # if we set at least one metric we call it success
                 success = True
             except Exception as e:
@@ -174,7 +170,7 @@ def getMetrics_Switch(config):
         
         if success:
             # keep count of how many times we collect these metrics
-            utility.inc("ascom_switch_total", {"device_name": switch.Description, "name": switch.Description})
+            metrics_utility.inc("ascom_switch_total", {"device_name": switch.Description, "name": switch.Description})
 
 def getMetrics_Telescope(config):
     # https://ascom-standards.org/Help/Developer/html/T_ASCOM_DriverAccess_Telescope.htm
@@ -342,30 +338,30 @@ def getMetrics_Telescope(config):
                 l = {"type": key}
                 l.update(shared_labels)
                 if key in data:
-                    utility.set("ascom_telescope_status", data[key], l)
+                    metrics_utility.set("ascom_telescope_status", data[key], l)
                 else:
-                    utility.set("ascom_telescope_status", None, l)
+                    metrics_utility.set("ascom_telescope_status", None, l)
 
             for key in ['tracking_rate','declination_rate','right_ascension_rate','guide_rate_right_ascension','guide_rate_declination']:
                 t = key.replace('_rate','')
                 l = {"type": t}
                 l.update(shared_labels)
                 if key in data and data[key]:
-                    utility.set("ascom_telescope_rate", data[key], l)
+                    metrics_utility.set("ascom_telescope_rate", data[key], l)
                 # this caused failures, probably trying to delete a metric that didn't exist but that's a guess.
                 #else:
-                #    utility.set("ascom_telescope_rate", None, l)
+                #    metrics_utility.set("ascom_telescope_rate", None, l)
 
-            utility.set("ascom_telescope_site_elevation", data['site_elevation'], shared_labels)
-            utility.set("ascom_telescope_site_latitude", data['site_latitude'], shared_labels)
-            utility.set("ascom_telescope_site_longitude", data['site_longitude'], shared_labels)
+            metrics_utility.set("ascom_telescope_site_elevation", data['site_elevation'], shared_labels)
+            metrics_utility.set("ascom_telescope_site_latitude", data['site_latitude'], shared_labels)
+            metrics_utility.set("ascom_telescope_site_longitude", data['site_longitude'], shared_labels)
 
-            utility.set("ascom_telescope_altitude", data['altitude'], shared_labels)
-            utility.set("ascom_telescope_azimuth", data['azimuth'], shared_labels)
-            utility.set("ascom_telescope_declination", data['declination'], shared_labels)
-            utility.set("ascom_telescope_right_ascension", data['right_ascension'], shared_labels)
+            metrics_utility.set("ascom_telescope_altitude", data['altitude'], shared_labels)
+            metrics_utility.set("ascom_telescope_azimuth", data['azimuth'], shared_labels)
+            metrics_utility.set("ascom_telescope_declination", data['declination'], shared_labels)
+            metrics_utility.set("ascom_telescope_right_ascension", data['right_ascension'], shared_labels)
 
-            utility.inc("ascom_telescope_total", shared_labels)
+            metrics_utility.inc("ascom_telescope_total", shared_labels)
         else:
             print("Telescope not connected, skipping.")
 
@@ -480,15 +476,15 @@ def getMetrics_Camera(config):
 
         for key in ['electrons_per_adu','gain','offset','bin_x','bin_Y','camera_state','cooler_power','ccd_temperature']:
             if key in data:
-                utility.set("ascom_camera_data", data[key], {"name": name, "type": key})
+                metrics_utility.set("ascom_camera_data", data[key], {"name": name, "type": key})
 
         for key in ['cooler_on','can_abort_exposure','can_pulse_guide','can_set_ccd_temperature','can_stop_exposure','has_shutter','image_ready','is_pulse_guiding']:
             if key in data and data[key]:
-                utility.set("ascom_camera_status", 1, {"name": name, "type": key})
+                metrics_utility.set("ascom_camera_status", 1, {"name": name, "type": key})
             else:
-                utility.set("ascom_camera_status", 0, {"name": name, "type": key})
+                metrics_utility.set("ascom_camera_status", 0, {"name": name, "type": key})
 
-        utility.inc("ascom_camera_total", {
+        metrics_utility.inc("ascom_camera_total", {
             "name": name,
         })
 
@@ -507,7 +503,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     # Start up the server to expose the metrics.
-    utility.metrics(args.port)
+    metrics_utility.metrics(args.port)
 
     # load configuration
     with open(args.config, 'r') as f:
